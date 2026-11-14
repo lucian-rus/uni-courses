@@ -1,0 +1,202 @@
+\documentclass[12pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[romanian]{babel}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{geometry}
+\usepackage{graphicx}
+\usepackage{float}
+
+\geometry{a4paper, margin=1in}
+
+% Configurarea culorilor și stilului pentru codul SQL
+\definecolor{codegreen}{rgb}{0,0.6,0}
+\definecolor{codegray}{rgb}{0.5,0.5,0.5}
+\definecolor{codepurple}{rgb}{0.58,0,0.82}
+\definecolor{backcolour}{rgb}{0.95,0.95,0.92}
+
+\lstdefinestyle{sqlstyle}{
+    backgroundcolor=\color{backcolour},   
+    commentstyle=\color{codegreen},
+    keywordstyle=\color{blue}\bfseries,
+    numberstyle=\tiny\color{codegray},
+    stringstyle=\color{codepurple},
+    basicstyle=\ttfamily\small,
+    breakatwhitespace=false,         
+    breaklines=true,                 
+    captionpos=b,                    
+    keepspaces=true,                 
+    numbers=left,                    
+    numbersep=5pt,                  
+    showspaces=false,                
+    showstringspaces=false,
+    showtabs=false,                  
+    tabsize=4
+}
+\lstset{style=sqlstyle, language=SQL}
+
+\title{Tema 1 - Baze de date}
+\author{PostgreSQL}
+\date{}
+
+\begin{document}
+
+\maketitle
+
+\section{Exercițiul 1}
+\quad Incepem prin a defini o baza de date \textbf{filedb} cu comanda \textbf{CREATE DATABASE filedb} in care definim doua tabele:
+\begin{itemize}
+    \item tabel de useri - \textit{users}
+    \item tabel de fisiere - \textit{files}
+\end{itemize}
+
+\begin{lstlisting}
+-- facem tabelul de useri
+CREATE TABLE users (
+    user_id INT NOT NULL PRIMARY KEY,
+    username VARCHAR(255) NOT NULL,
+    account_age INT NOT NULL
+);
+\end{lstlisting}
+
+\begin{lstlisting}
+-- facem tabelul de fisiere
+CREATE TABLE files (
+    file_id INT NOT NULL PRIMARY KEY,
+    file_name VARCHAR(255) NOT NULL,
+    file_extension VARCHAR(255) NOT NULL, 
+    file_size_kb INT NOT NULL,
+    user_id INT NOT NULL,
+    FOREIGN KEY (user_id) REFERENCES users (user_id)
+);
+\end{lstlisting}
+
+Relatia intre cele doua tabele e data de campul \textbf{user\_id}, definit in tabelul de useri si referentiat in tabelul de fisiere. Populam cele doua tabele folosind comanda \textbf{INSERT INTO}. 
+\begin{lstlisting}
+-- exemplu de populare a tabelului de useri
+INSERT INTO users (user_id, username, account_age) VALUES (1, 'ion', 10);
+
+-- exemplu de populare a tabelului de fisiere
+INSERT INTO files (file_id, file_name, file_extension, file_size_kb, user_id) VALUES (10001, 'prezentare-tema1', 'pdf', 2000, 1);
+\end{lstlisting}
+
+Nefiind intr-un mediu de productie, folosim simple de ID-uri de tip INT. Pentru a ne asigura ca avem chei unice, in mod normal, se folosesc chei de tip UUID sau alte sisteme similare de identificare.
+
+\section{Exercițiul 2}
+
+\quad Folosim functia \textbf{COUNT} pentru a extrage numarul de itemi dintr-un tabel. Folosim \textbf{file\_id} ca target pentru ca sunt unice, implicit garantundu-ne numarul real de itemi. 
+\begin{lstlisting}
+--luam numarul de fisiere adaugate (ne bazam pe numarul de id-uri teoretic unice)
+SELECT COUNT(file_id) FROM files;
+\end{lstlisting}
+
+Folosim functia \textbf{AVG} pentru a calcula media tuturor itemilor de pe coloana target.
+\begin{lstlisting}
+-- calculam vechimea medie a conturilor utilizatoril
+SELECT AVG(account_age) FROM users;
+\end{lstlisting}
+
+Folosim functia \textbf{SUM} pentru a calcula suma tuturor itemilor de pe coloana target.
+\begin{lstlisting}
+-- calculam spatiul ocupat de toate fisierele 
+SELECT SUM(file_size_kb) FROM files;
+\end{lstlisting}
+
+Folosim functia \textbf{MAX} pentru a afla valoarea maxima dintr-o coloana target.
+Folosim functia \textbf{MIN} pentru a afla valoarea minima dintr-o coloana target.
+\begin{lstlisting}
+-- gasim fisierul cu dimensiunea maxima
+SELECT MAX(file_size_kb) FROM files;
+\end{lstlisting}
+
+Aducem un set limitat de coloane din tabelul de fisiere, dupa care ordonam datele descrescator, limitand numarul de itemi la 4 cu comanda \textbf{LIMIT}.
+
+\begin{lstlisting}
+-- luam primele 4 fisiere ordonate descrescator
+SELECT file_name, file_extension, file_size_kb, user_id
+FROM files 
+ORDER BY file_size_kb DESC 
+LIMIT 4;
+\end{lstlisting}
+
+Imaginea atasata contine rezolvarile exercitiilor 1 si 2.
+\begin{figure}[H]
+\centering
+\includegraphics[width=1\linewidth]{ex12.png}
+\end{figure}
+
+\newpage
+
+\section{Exercițiul 3}
+\quad Incepem prin a defini o noua baza de date \textbf{aptmngsystem} cu comanda \textbf{CREATE DATABASE aptmngsystem} in care definim patru tabele:
+\begin{itemize}
+    \item tabel de apartamente - \textit{apartments}
+    \item tabel de categorii de cheltuieli - \textit{expense\_cat}
+    \item tabel de facturi - \textit{invoices}
+    \item tabel de plati - \textit{payments}
+\end{itemize}
+
+\begin{lstlisting}
+-- tabel pentru apartamentele din bloc
+CREATE TABLE apartments (
+    apt_id INT NOT NULL PRIMARY KEY,
+    apt_num INT NOT NULL
+);
+\end{lstlisting}
+
+\begin{lstlisting}
+-- categorisire cheltuieli
+CREATE TABLE expense_cat (
+    cat_id INT NOT NULL PRIMARY KEY,
+    cat_name VARCHAR(255) NOT NULL
+);
+\end{lstlisting}
+
+\begin{lstlisting}
+-- facturile emise catre apartamente
+CREATE TABLE invoices (
+    invoice_id INT NOT NULL PRIMARY KEY,
+    apt_id INT NOT NULL,
+    cat_id INT NOT NULL,
+    amount INT NOT NULL,
+    FOREIGN KEY (apt_id) REFERENCES apartments (apt_id),
+    FOREIGN KEY (cat_id) REFERENCES expense_cat (cat_id)
+);
+\end{lstlisting}
+
+\begin{lstlisting}
+-- platile facute de locatari pentru facturi
+CREATE TABLE payments (
+    payment_id INT NOT NULL PRIMARY KEY,
+    invoice_id INT NOT NULL,
+    amount_paid INT NOT NULL,
+    FOREIGN KEY (invoice_id) REFERENCES invoices (invoice_id)
+);
+\end{lstlisting}
+
+Relatiile intre tabele sunt date de campurile \textbf{apt\_id}, \textbf{cat\_id} si \textbf{invoice\_id}. Populam cele patru tabele folosind comanda \textbf{INSERT INTO}.
+
+\newpage
+\begin{lstlisting}
+-- doar facturile care au o plata asociata
+SELECT invoices.invoice_id, invoices.amount, payments.amount_paid
+FROM invoices
+INNER JOIN payments ON invoices.invoice_id = payments.invoice_id;
+
+-- toate facturile, inclusiv cele neplatite
+SELECT invoices.invoice_id, invoices.amount, payments.amount_paid
+FROM invoices
+LEFT JOIN payments ON invoices.invoice_id = payments.invoice_id;
+
+-- toate categoriile de cheltuieli, inclusiv cele neplatite
+SELECT invoices.invoice_id, expense_cat.cat_name, invoices.amount
+FROM invoices
+RIGHT JOIN expense_cat ON invoices.cat_id = expense_cat.cat_id;
+
+-- toate inregistrarile
+SELECT apartments.apt_num, invoices.invoice_id, invoices.amount
+FROM apartments
+FULL OUTER JOIN invoices ON apartments.apt_id = invoices.apt_id;
+\end{lstlisting}
+
+\end{document}

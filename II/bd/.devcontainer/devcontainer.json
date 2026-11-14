@@ -1,0 +1,24 @@
+{
+  "name": "PostgreSQL",
+  "image": "postgres:16",
+  "overrideCommand": false,
+  "containerEnv": {
+    "POSTGRES_USER": "student",
+    "POSTGRES_PASSWORD": "password"
+  },
+  "features": {
+    "ghcr.io/devcontainers/features/common-utils:2": {
+      "configureZshAsDefaultShell": false
+    }
+  },
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "mtxr.sqltools",
+        "mtxr.sqltools-driver-pg",
+        "mathematic.vscode-latex",
+        "torn4dom4n.latex-support"
+      ]
+    }
+  }
+}
