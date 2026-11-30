@@ -10,7 +10,8 @@ GRANT USAGE ON SCHEMA public TO f1_outsider, f1_insider;
 
 -- dam drepturi full lui `f1_insider`
 GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO f1_insider;
--- daca nu dam acces 
+-- daca nu dam acces la secvente, din cauza ca folosim `SERIAL` in majoritatea tabelelor
+-- f1_insider nu ar fi avut acces la acestea 
 GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO f1_insider;
 
 -- dam drepturi limitate lui `f1_outsider`

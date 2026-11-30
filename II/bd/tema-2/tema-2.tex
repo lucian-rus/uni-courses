@@ -1,0 +1,337 @@
+\documentclass[12pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[romanian]{babel}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{geometry}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{multicol}
+
+\geometry{a4paper, margin=1in}
+
+% Configurarea culorilor si stilului pentru codul SQL si Shell
+\definecolor{codegreen}{rgb}{0,0.6,0}
+\definecolor{codegray}{rgb}{0.5,0.5,0.5}
+\definecolor{codepurple}{rgb}{0.58,0,0.82}
+\definecolor{backcolour}{rgb}{0.95,0.95,0.92}
+
+% Stilul implicit (SQL)
+\lstdefinestyle{sqlstyle}{
+    language=SQL,
+    backgroundcolor=\color{backcolour},   
+    commentstyle=\color{codegreen},
+    keywordstyle=\color{blue}\bfseries,
+    numberstyle=\tiny\color{codegray},
+    stringstyle=\color{codepurple},
+    basicstyle=\ttfamily\small,
+    breakatwhitespace=false,         
+    breaklines=true,                 
+    captionpos=b,                    
+    keepspaces=true,                 
+    numbers=left,                    
+    numbersep=5pt,                  
+    showspaces=false,                
+    showstringspaces=false,
+    showtabs=false,                  
+    tabsize=4
+}
+
+% Stilul specific pentru Shell (mosteneste formatarea din sqlstyle)
+\lstdefinestyle{shellstyle}{
+    style=sqlstyle,
+    language=sh,
+    morekeywords={pg_dump, psql}
+}
+
+% Setam SQL ca stil implicit pentru tot documentul
+\lstset{style=sqlstyle}
+
+\title{Tema 2 - Baze de date (PostgreSQL)}
+\author{Lucian-Florin Rus}
+\date{}
+
+\begin{document}
+
+\maketitle
+
+\ 
+\newline
+\ 
+\newline
+\ 
+\newline
+\ 
+\newline
+\ 
+\newline
+\ 
+\newline
+Rezolvarea temei 2 consta in:
+\begin{itemize}
+\item rezolvarea exercitiilor \textbf{obligatorii 1, 2 si 3}
+\item rezolvarea exercitiului \textbf{obligatoriu 11} din lista de exercitii optionale
+\item rezolvarea exercitiului \textbf{optional 1} prin respectarea unor principii de design ale bazelor de date
+\item rezolvarea exercitiului \textbf{optional 2}
+\item rezolvarea exercitiului \textbf{optional 6}
+\item rezolvarea exercitiilor \textbf{optionale 7, 8 si 9} sub forma unui calup
+\item rezolvarea exercitiului \textbf{optional 10}
+\end{itemize}
+
+\ 
+\newline
+\ 
+\newline
+\ 
+\newline
+Documentul de fata reprezinta documentatia aferenta rezolvarii temei, insa nu contine rezolvarea acesteia in totalitate. Codul sursa este livrat impreuna cu acest PDF si contine o serie de comentarii menite sa explice punctele importante din rezolvare. Pentru rezolvarea temei s-au folosit \textbf{PostgreSQL}, VS Code, un devcontainer Docker ruland PostgreSQL@18 si mediul interactiv \textbf{psql}.
+
+\newpage
+\section{Exercitii obligatorii}
+
+\subsection{Exercitiul 1}
+\quad Incepem prin a defini o baza de date \textbf{formula1} cu comanda \textbf{CREATE DATABASE formula1;}. In baza de date, conform cerintelor, cream 10 tabele:
+\begin{multicols}{2}
+\begin{itemize}
+    \item \textit{seasons} - schema sezoane
+    \item \textit{circuits} - schema circuite
+    \item \textit{teams} - schema echipe
+    \item \textit{drivers} - schema piloti
+    \item \textit{cars} - schema masini
+    \item \textit{sponsors} - schema sponsori
+    \item \textit{team\_sponsors} - sponsori-echipe
+    \item \textit{races} - schema curse
+    \item \textit{race\_results} - rezultat curse
+    \item \textit{pit\_stops} - schema opriri
+\end{itemize}
+\end{multicols}
+
+% hack pentru newline
+\ 
+\newline
+\null\quad Pentru a limita valorile anumitor coloane la un set predefinit de optiuni, definim tipuri de date personalizate (\textbf{ENUM}) care sa impuna aceasta constrangere.
+\begin{lstlisting}
+-- cream tipuri noi de date de tip enum
+CREATE TYPE race_status AS ENUM ('SCHEDULED', 'FINISHED', 'CANCELED');
+CREATE TYPE race_result_status AS ENUM ('FINISHED', 'DNS', 'DNF', 'DSQ');
+CREATE TYPE tire_compound_class AS ENUM ('C1', 'C2', 'C3', 'C4', 'C5');
+\end{lstlisting}
+
+% hack pentru newline
+\ 
+\newline
+\null\quad Secventa de cod atasata exemplifica modul de definire a unui tabel. Tabelele au fost create respectand cele 3 reguli de normalizare (rezolvand astfel si exercitiul optional 1), iar pentru definirea cheilor primare folosim keyword-ul \textbf{SERIAL}, garantand unicitatea acestora si faptul ca nu vor fi niciodata nule.
+\begin{lstlisting}
+-- schema rezultat curse
+CREATE TABLE race_results (
+    result_id SERIAL PRIMARY KEY,
+    race_id INT NOT NULL REFERENCES races(race_id),
+    driver_id INT NOT NULL REFERENCES drivers(driver_id),
+    grid_position INT NOT NULL,
+    finish_position INT,
+    points_awarded INT DEFAULT 0,
+    status race_result_status DEFAULT 'FINISHED',
+    -- cream un compozit unic 
+    UNIQUE (race_id, driver_id)
+);
+\end{lstlisting}
+
+\newpage
+\quad Relatia dintre cele 10 tabele (ERD) este ilustrata in diagrama atasata.
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\linewidth]{image.png}
+    \label{fig:erd}
+\end{figure}
+
+\subsection{Exercitiul 2}
+\quad Populam toate cele 10 tabele cu cel putin 5 intrari. Unele intrari au campuri lasate in mod intentionat goale (\textit{NULL}) sau folosesc valori implicite (\textbf{DEFAULT}), astfel incat sa putem testa diverse functionalitati (spre exemplu, piloti ai caror echipe nu sunt specificate).
+\begin{lstlisting}
+-- exemplu de populare a tabelului de sezoane (fara chei straine)
+INSERT INTO seasons (year, name) VALUES (2021, '2021 Formula 1 World Championship');
+
+-- exemplu de populare a tabelului de echipe (fara chei straine)
+INSERT INTO teams (name, principal_name, budget_eur) VALUES('Mercedes', 'Toto Wolff', 215.00);
+
+-- exemplu de populare a tabelului de rezultate ale curselor (cu chei straine)
+INSERT INTO race_results (race_id, driver_id, grid_position, finish_position, points_awarded, status) VALUES (1, 1, 1, 1, 25, 'FINISHED');
+
+-- exemplu de populare a tabelului de sponsori ai echipelor(cu chei straine)
+-- caz special in care cheile straine reprezinta un compozit care functioneaza pe post de cheie primara
+INSERT INTO team_sponsors (team_id, sponsor_id, season_id, deal_value_eur) VALUES(1, 1, 6, 70.00);
+\end{lstlisting}
+
+\newpage
+\subsection{Exercitiul 3}
+\quad Testam cele 4 tipuri de \textbf{JOIN} (\textbf{LEFT}, \textbf{RIGHT}, \textbf{FULL OUTER} si \textbf{INNER}). Un keyword nou fata de tema 1 il reprezinta \textbf{COALESCE}, care ne permite ca, in cazul in care un camp este \textit{NULL}, sa afisam un text personalizat.
+\begin{lstlisting}
+SELECT
+    drv.name AS driver,
+    COALESCE(team.name, '-') AS team_name,
+    drv.car_number,
+    drv.country
+FROM drivers drv
+LEFT JOIN teams team ON drv.team_id = team.team_id
+ORDER BY team.name NULLS FIRST, drv.car_number;
+
+SELECT
+    circuit.name AS circuit_name,
+    circuit.city,
+    COALESCE(race.race_name, '-') AS race_name,
+    COALESCE(race.race_date::TEXT, '-') AS race_date,
+    COALESCE(race.status::TEXT, '-') AS status
+FROM races race
+RIGHT JOIN circuits circuit ON race.circuit_id = circuit.circuit_id
+ORDER BY race.race_date NULLS FIRST;
+\end{lstlisting}
+
+\begin{lstlisting}
+SELECT
+    -- cu ::TEXT facem conversie din int in text pentru ca functia COALESCE sa poata functiona corect
+    COALESCE(drv.car_number::TEXT, '-') AS car_number,
+    COALESCE(drv.name, '-') AS driver,
+    COALESCE(team.name, '-') AS team_name
+FROM drivers drv
+FULL OUTER JOIN teams team ON drv.team_id = team.team_id
+-- ordonam prima data in functie de echipa apoi in functie de pilot
+ORDER BY team.name NULLS LAST, drv.car_number NULLS LAST;
+
+SELECT
+    race.race_name,
+    drv.name AS driver,
+    team.name AS team_name,
+    ps.lap_number,
+    ps.duration_sec,
+    ps.tire_compound
+FROM pit_stops ps
+INNER JOIN races race ON ps.race_id = race.race_id
+INNER JOIN drivers drv ON ps.driver_id = drv.driver_id
+INNER JOIN teams team ON drv.team_id = team.team_id
+-- ordonam in functie de data cursei si apoi de durata pitstop-ului
+ORDER BY race.race_date, ps.duration_sec;
+\end{lstlisting}
+
+\newpage 
+\section{Exercitii suplimentare}
+\subsection{Exercitiul 1}
+\quad Rezolvarea acestui exercitiu se face direct prin design-ul tabelelor, acestea respectand toate cele trei forme normale.
+\begin{itemize}
+    \item \textit{1NF} - valori atomice si chei primare
+    \item \textit{2NF} - fara dependinte partiale
+    \item \textit{3NF} - fara dependinte tranzitive
+\end{itemize}
+
+\subsection{Exercitiul 2}
+\quad Rezolvarea acestui exercitiu consta in implementarea a doua \textbf{vederi} care ne permit simplificarea cautarilor complexe. Una dintre cele doua vederi este exemplificata in secventa de cod atasata.
+\begin{lstlisting}
+CREATE OR REPLACE VIEW v_driver_standings AS
+SELECT
+    drv.car_number,
+    drv.name AS driver,
+    drv.country,
+    COALESCE(team.name, '-') AS team_name,
+    COUNT(result.result_id) AS races_entered,
+    COALESCE(SUM(result.points_awarded), 0) AS total_points,
+    MIN(result.finish_position) AS best_finish
+FROM drivers drv
+LEFT JOIN teams team ON drv.team_id = team.team_id
+LEFT JOIN race_results result ON drv.driver_id = result.driver_id
+GROUP BY drv.driver_id, drv.car_number, drv.name, drv.country, team.name
+ORDER BY total_points DESC, best_finish ASC NULLS LAST;
+\end{lstlisting}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\linewidth]{image2.png}
+    \caption{rezultatul interogarii vederilor in \textbf{psql}}
+\end{figure}
+
+\subsection{Exercitiul 6}
+\quad Rezolvarea acestui exercitiu consta in implementarea a 3 interogari complexe care folosesc functii de agregare (\textbf{SUM}, \textbf{COUNT}, \textbf{AVG}), clauza \textbf{HAVING}, subinterogari si functii fereastra (\textbf{OVER}):
+\begin{itemize}
+    \item pilotii cu cel putin 15 puncte - calculeaza punctajul total per pilot si afiseaza numarul total al celor care indeplinesc conditia folosind \textbf{COUNT(*) OVER()}
+    \item opririle rapide la boxe - filtreaza opririle a caror durata este sub media generala calculata printr-o subinterogare
+    \item echipele a caror valoare a sponsorizarilor e peste medie - face o agregare a valorilor contractelor per echipa si le compara cu media campionatului, ignorand valorile \textit{NULL}
+\end{itemize}
+
+\ 
+\newline
+\null\quad Prima interogare exemplifica utilizarea functiei fereastra \textbf{COUNT(*) OVER()} impreuna cu \textbf{GROUP BY} si \textbf{HAVING}.
+\begin{lstlisting}
+-- afisam pilotii care au acumulat peste 15 puncte in total si numarul total de piloti care indeplinesc conditia data
+SELECT
+    drv.name AS driver,
+    COALESCE(team.name, '-') AS team_name,
+    SUM(result.points_awarded) AS total_points,
+    COUNT(*) OVER() AS qualifying_drivers_count
+FROM race_results result
+INNER JOIN drivers drv ON result.driver_id = drv.driver_id
+LEFT JOIN teams team ON drv.team_id = team.team_id
+GROUP BY drv.driver_id, drv.name, team.name
+HAVING SUM(result.points_awarded) >= 15
+ORDER BY total_points DESC;
+\end{lstlisting}
+
+\subsection{Exercitiile 7, 8 si 9}
+\quad Datorita naturii acestor exercitii (exercitii care au legatura cu securizarea unei baze de date), s-a optat pentru o rezolvare a tuturor intr-un singur script SQL.
+\newline
+\null\quad Rezolvarea exercitiului 7 consta in crearea a doi utilizatori noi, \textbf{f1\_insider}, securizat cu o parola generica, si \textbf{f1\_outsider}. In continuare, pentru rezolvarea exercitiilor 8 si 9, utilizatorilor li s-a acordat sau revocat explicit accesul la tabelele din baza de date \textbf{formula1} in functie de tipul acestora. Totodata, script-ul contine si cateva interogari de test, interogarile folosindu-se de utilizatorii nou creati prin comenzile \textbf{SET ROLE (user)} si \textbf{RESET ROLE}.
+
+Incepem prin a acorda acces noilor utilizatori la baza de date \textbf{formula1}.
+\begin{lstlisting}
+GRANT CONNECT ON DATABASE formula1 TO f1_outsider, f1_insider;
+GRANT USAGE ON SCHEMA public TO f1_outsider, f1_insider;
+\end{lstlisting}
+
+\newpage
+\null\quad Personalizam permisiunile pentru fiecare dintre utilizatori.
+\begin{lstlisting}
+-- dam acces ambilor useri baza de date si la tot ce e public din baza de date
+GRANT CONNECT ON DATABASE formula1 TO f1_outsider, f1_insider;
+GRANT USAGE ON SCHEMA public TO f1_outsider, f1_insider;
+
+-- dam drepturi full lui `f1_insider`
+GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO f1_insider;
+-- daca nu dam acces la secvente, din cauza ca folosim `SERIAL` in majoritatea tabelelor
+-- f1_insider nu ar fi avut acces la acestea 
+GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO f1_insider;
+\end{lstlisting}
+\null\quad Personalizarea permisiunilor este realizata prin utilizarea \textbf{GRANT} si \textbf{REVOKE} urmate de comenzile asupra carora vrem ca acestea sa aiba efect si utilizatorul pentru care trebuie sa se aplice.
+
+\ 
+\newline
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\linewidth]{image3.png}
+    \caption{testarea permisiunilor utilizatorilor \textbf{f1\_outsider} si \textbf{f1\_insider} folosind \textbf{SET ROLE} si \textbf{RESET}}
+\end{figure}
+
+\newpage
+\subsection{Exercitiul 10}
+\null\quad Din cauza particularitatilor PostgreSQL, nu s-a putut realiza salvarea bazei de date si restaurarea acesteia utilizand comenzile \textbf{EXPORT} si \textbf{IMPORT}, dar s-a incercat folosirea alternativelor care sa permita atingerea aceluiasi obiectiv. Astfel, solutia folosita este reprezentata de un script de tip \textit{shell} si utilizarea utilitarelor \textbf{pg\_dump} pentru salvarea starii bazei de date si \textbf{psql} pentru restaurarea acesteia intr-o copie. 
+
+\begin{lstlisting}[style=shellstyle]
+# pg_dump       - comanda folosita pentru export
+# -U <user>     - user-ul student
+# -d <db>       - baza de date pe care vrem sa o exportam
+# -F p          - format plain
+# -f <nume>     - fisierul in care face export-ul
+pg_dump -U student -d formula1 -F p -f formula1_backup.sql
+
+# cream o baza noua de date folosind psql fara a intra in cli
+# -d <db>       - in ce baza de date lucram
+# -c <cmd>      - comanda pe care vrem sa rulam
+psql -U student -d postgres -c "CREATE DATABASE formula1_backup;"
+
+# facem import-ul
+# https://www.w3resource.com/PostgreSQL/snippets/import-sql-dump-into-postgresql-database.php
+psql -U student -d formula1_backup -f formula1_backup.sql
+\end{lstlisting}
+\ 
+\newline
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\linewidth]{image4.png}
+    \caption{executia script-ului de salvare a starii bazei de date si de restaurare a acesteia folosind \textbf{pg\_dump} si \textbf{psql}; imaginea contine rezultatele interogarilor de la finalul script-ului}
+\end{figure}
+\end{document}

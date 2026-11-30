@@ -70,7 +70,7 @@ CREATE TABLE team_sponsors (
 );
 
 -- o cursa poate fi SCHEDULED, FINISHED, CANCELED 
--- creem un tip de date de tip enum
+-- ream un tip de date de tip enum
 CREATE TYPE race_status AS ENUM ('SCHEDULED', 'FINISHED', 'CANCELED');
 
 -- schema curse
@@ -98,7 +98,7 @@ CREATE TABLE race_results (
     finish_position INT,
     points_awarded INT DEFAULT 0,
     status race_result_status DEFAULT 'FINISHED',
-    -- creem un compozit unic 
+    -- cream un compozit unic 
     UNIQUE (race_id, driver_id)
 );
 
